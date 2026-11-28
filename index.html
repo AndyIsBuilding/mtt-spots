@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" data-own>
+<meta name="viewport" content="width=device-width, initial-scale=1" data-own>
+<title data-own>MTT Hand Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" data-own>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet" data-own>
+<style data-own>
+/* VOICE: a card-room tool, calm and legible over a screen share
+   IDEA: the felt table itself; the editor is the dealer's setup sheet
+   PICTURE: oval felt with seats, chips, board and pot, large
+   COLOUR/TYPE: felt green, walnut rail, chip red accent; Barlow + Barlow Condensed numbers
+   LAYOUT: tabs (Table / Scenarios); table on top, action bar and log beneath */
+:root{color-scheme:light dark;--bg:light-dark(#e8ece9,#0c110f);--panel:light-dark(#fff,#151d19);--ink:light-dark(#13201a,#e6eee9);--muted:light-dark(#566760,#9aada3);--line:light-dark(#d3dcd6,#28352e);--soft:light-dark(#f1f5f2,#1b2520);--felt:#1c6544;--rail:#3a291e;--red:#c8342d;--green:#1a5e3f;--mint:#8ff0c0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+.num,.n{font-family:"Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+header{background:#10241a;color:#eef5f0;display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:10px max(3vw,14px)}
+header h1{font-size:20px;margin:0;font-weight:700;letter-spacing:.01em}
+nav{display:flex;gap:4px;margin-left:auto}
+nav a{color:#cfe3d7;text-decoration:none;padding:9px 16px;border-radius:8px;font-weight:600}
+nav a.on{background:#eef5f0;color:#10241a}
+nav a:focus-visible,.btn:focus-visible,.slot:focus-visible,.si:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+main{max-width:1240px;margin:0 auto;padding:18px max(3vw,14px) 48px}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--muted)}.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--green);border-color:var(--green);color:#fff}
+.btn.raise{background:var(--red);border-color:var(--red);color:#fff}
+.btn.danger{color:var(--red)}
+.btn.sm{min-height:36px;padding:4px 10px;font-size:14px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.muted,.hint{color:var(--muted)}.hint{font-size:14px;margin:6px 0 0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+/* table */
+.topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}
+.topbar select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 10px;max-width:100%;font-size:16px}
+.playarea{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.tablecol{container-type:inline-size}
+@container (max-width:760px){.seat{width:92px}.plate b{font-size:12px}.plate .stk{font-size:17px}.seat .cards{height:44px}.seat .card{width:32px;height:44px}.seat .card i{font-size:18px}.seat .card em{font-size:15px}.board .card{width:44px;height:62px}.board .card i{font-size:25px}.board .card em{font-size:20px}}
+/* table size follows the window height so the action buttons stay on screen */
+.tablewrap{position:relative;aspect-ratio:16/8.4;margin:58px auto 70px;width:min(calc(100% - 112px),max(420px,calc((100vh - 520px)*1.905)));width:min(calc(100% - 112px),max(420px,calc((100svh - 520px)*1.905)))}
+.felt{position:absolute;inset:0;border-radius:999px;background:radial-gradient(ellipse at 50% 38%,#2c8b5e,#1c6544 58%,#134a31);border:16px solid var(--rail);box-shadow:inset 0 0 0 3px #5a4231,inset 0 10px 40px rgba(0,0,0,.35),0 14px 30px rgba(0,0,0,.25)}
+.center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;color:#eaf6ef;width:70%}
+.board{display:flex;gap:6px;justify-content:center}
+.potline{margin-top:8px;font-weight:600;font-size:18px}.potline .n{font-size:24px}
+.potsub{font-size:14px;color:#bfe0cd}
+.seat{position:absolute;transform:translate(-50%,-50%);width:112px;text-align:center;z-index:2}
+.seat .cards{display:flex;justify-content:center;gap:3px;height:52px;margin-bottom:-10px;position:relative;z-index:1}
+.plate{background:#0f1a15;color:#eef5f0;border:2px solid #2d4a3b;border-radius:12px;padding:4px 6px 5px;box-shadow:0 4px 10px rgba(0,0,0,.35);position:relative;z-index:2}
+.plate b{font-size:14px;letter-spacing:.02em}.plate .stk{font-size:20px;line-height:1.1}.plate small{display:block;font-size:12px;color:#a9c4b5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seat.hero .plate{background:#f4f8f5;color:#10241a;border-color:#fff}.seat.hero .plate small{color:#4d6358}
+.seat.toact .plate{border-color:var(--mint);box-shadow:0 0 0 4px rgba(143,240,192,.35),0 4px 10px rgba(0,0,0,.35)}
+.seat.folded{opacity:.42}
+.seat.empty .plate{background:rgba(16,36,26,.55);border:2px dashed rgba(255,255,255,.45);box-shadow:none;color:rgba(255,255,255,.7);font-size:14px;font-weight:600;padding:16px 6px}.seat.out .plate{border-style:dashed}
+.flag{position:absolute;left:50%;transform:translateX(-50%);bottom:-15px;font-size:13px;font-weight:700;color:#fff;padding:2px 9px;border-radius:7px;white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,.35);z-index:3}
+.flag.aggr{background:var(--red)}.flag.pass{background:#1f7a52}.flag.fold{background:#5d6762}
+.seat.folded .flag{opacity:1}
+.bet{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;color:#fff;font-weight:700;z-index:1}
+.chip{width:18px;height:18px;border-radius:50%;background:var(--red);border:3px dashed #fff;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.bet .n{font-size:18px;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.dealer{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;background:#fff;color:#111;font:700 13px/26px Barlow;text-align:center;box-shadow:0 2px 4px rgba(0,0,0,.5);z-index:1}
+.card{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;width:38px;height:52px;border-radius:6px;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.35);font-family:"Barlow Condensed",sans-serif;font-weight:700;line-height:.95;border:0;padding:0;color:#111}
+.card i{font-style:normal;font-size:22px}.card em{font-style:normal;font-size:18px}
+.card.s-h{color:#c8102e}.card.s-d{color:#1d5fd1}.card.s-c{color:#178a3e}.card.s-s{color:#151515}
+.board .card{width:52px;height:72px}.board .card i{font-size:30px}.board .card em{font-size:24px}
+.card.blank{background:transparent;border:2px dashed rgba(255,255,255,.35);box-shadow:none}
+.card.back{background:repeating-linear-gradient(45deg,#b8322c 0 5px,#9b241f 5px 10px);border:3px solid #fff}
+button.card{cursor:pointer}button.card.back:hover{filter:brightness(1.15)}
+.playgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:820px;width:100%;margin:0 auto}
+@media(min-width:960px){main.play{max-width:1640px}.playarea{grid-template-columns:minmax(0,1fr) clamp(290px,24vw,340px);gap:24px;align-items:center}
+ .tablewrap{width:min(calc(100% - 112px),max(420px,calc((100vh - 270px)*1.905)));width:min(calc(100% - 112px),max(420px,calc((100svh - 270px)*1.905)))}
+ .playgrid{max-width:none;margin:0}}
+.actbar .who{font-size:20px;font-weight:700;margin:0}.actbar .meta{color:var(--muted);margin:2px 0 12px}
+.sizes{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.custom{display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.custom input{width:110px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 10px;font-size:16px}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.log h4{margin:10px 0 4px;font-size:14px;color:var(--muted);font-weight:600}.log h4:first-child{margin-top:0}
+.log ol{margin:0;padding-left:20px;font-size:15px}
+.notes{white-space:pre-wrap;background:var(--soft);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:15px}
+/* editor */
+.editgrid{display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px;align-items:start}
+.si{display:block;width:100%;text-align:left;background:none;border:0;border-radius:10px;padding:10px 12px;cursor:pointer;min-height:44px}
+.si:hover{background:var(--soft)}.si.on{background:var(--green);color:#fff}.si.on small{color:#d6eadf}
+.si b{display:block;font-weight:600;line-height:1.25}.si small{color:var(--muted);font-size:13px}.si em{color:var(--red);font-style:normal;font-weight:600}.si.on em{color:#ffd0cc}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600;color:var(--muted)}
+.fld input,.fld select,.fld textarea,.seats input[type=number],.seats input[type=text]{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:6px 10px;font-size:16px;font-weight:400;color:var(--ink)}
+.row2{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.grow{flex:1 1 220px}
+fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding:10px 14px 14px}
+legend{font-size:14px;font-weight:600;color:var(--muted);padding:0 6px}
+.radio{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.radio input,.seats input[type=checkbox]{width:20px;height:20px;accent-color:var(--green)}
+h3{font-size:18px;margin:22px 0 6px}
+table.seats{width:100%;border-collapse:collapse}
+.seats th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line)}
+.seats td{padding:5px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.seats tr.hero td{background:var(--soft)}
+.seats input[type=number]{width:92px;text-align:right}.seats input[type=text]{width:100%}
+.tag{font-size:12px;background:var(--green);color:#fff;border-radius:5px;padding:1px 6px;font-weight:600}
+.slot{width:40px;height:54px;border-radius:7px;border:2px dashed var(--line);background:var(--soft);cursor:pointer;padding:0;margin-right:4px;vertical-align:middle;font-size:20px;color:var(--muted)}
+.slot:not(.empty){border:0;background:none}.slot .card{width:40px;height:54px}
+.boarded{display:flex;flex-wrap:wrap;gap:18px}.boarded>div{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted);font-weight:600}
+textarea{width:100%;resize:vertical}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(5,12,8,.6);display:flex;align-items:center;justify-content:center;padding:14px;z-index:20}
+.modal[hidden]{display:none}
+.sheet{background:var(--panel);border-radius:16px;padding:18px;max-width:640px;width:100%;max-height:92vh;overflow:auto}
+.sheet h2{margin:0 0 10px;font-size:20px}
+.pgrid{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:4px}
+.pgrid .card{width:100%;height:auto;aspect-ratio:5/7;cursor:pointer}
+.pgrid .card:disabled{opacity:.18;cursor:not-allowed}
+.pgrid .card.cur{outline:3px solid var(--green)}
+.ptop{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.pslotwrap{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:var(--muted)}
+.ptop .slot{margin:0}.ptop .slot.act{outline:3px solid var(--green);outline-offset:2px}
+.sheet textarea{min-height:200px;font:13px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--soft)}
+@media(max-width:900px){.playgrid,.editgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+ .tablewrap{aspect-ratio:3/4;margin:50px 34px 64px;width:auto}
+ .felt{border-width:10px}
+ .seat{width:76px}.flag{font-size:11px;padding:1px 6px;bottom:-17px}.plate b{font-size:12px}.plate .stk{font-size:16px}.plate small{display:none}
+ .seat .cards{height:40px}.card{width:28px;height:40px}.card i{font-size:16px}.card em{font-size:13px}
+ .board .card{width:36px;height:50px}.board .card i{font-size:20px}.board .card em{font-size:16px}
+ .center{width:86%}.potline{font-size:15px}.potline .n{font-size:19px}
+ .pgrid{grid-template-columns:repeat(7,minmax(0,1fr))}
+ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;white-space:normal;color:var(--muted);font-size:13px;padding-top:8px}
+}
+@media(prefers-reduced-motion:no-preference){.seat.toact .plate{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(143,240,192,.18),0 4px 10px rgba(0,0,0,.35)}}}
+</style>
+</head>
+<body>
+<header data-own>
+ <h1>MTT Hand Trainer</h1>
+ <nav aria-label="Views"><a href="#table" id="tab-play">Table</a><a href="#scenarios" id="tab-edit">Scenarios</a></nav>
+</header>
+<main data-own>
+ <section id="play" aria-label="Table"></section>
+ <section id="edit" aria-label="Scenarios" hidden>
+  <div class="editgrid">
+   <aside class="panel">
+    <div class="btns" style="margin-bottom:10px"><button class="btn primary" data-a="new">New scenario</button></div>
+    <div id="slist"></div>
+    <p class="hint" id="samplenote"></p>
+    <div class="btns" style="margin-top:12px"><button class="btn sm" data-a="jsonsave">Save JSON file</button><button class="btn sm" data-a="jsonload">Load JSON file</button></div>
+   </aside>
+   <div class="panel" id="form"></div>
+  </div>
+ </section>
+</main>
+<div id="modal" class="modal" hidden data-own><div class="sheet" role="dialog" aria-modal="true" id="mbody"></div></div>
+<script type="application/json" id="data" data-own>{"savedAt":1795826109125,"scenarios":[{"id":"saf0rb5k","name":"FT: AQo in ICM spot","size":8,"format":"online","ante":0.125,"hero":"CO","seats":{"UTG":{"stack":0,"cards":["",""],"inHand":false,"label":""},"UTG+1":{"stack":0,"cards":["",""],"inHand":false,"label":""},"LJ":{"stack":0,"cards":["",""],"inHand":false,"label":""},"HJ":{"stack":5,"cards":["",""],"inHand":false,"label":""},"CO":{"stack":20,"cards":["Ah","Qd"],"inHand":true,"label":""},"BTN":{"stack":4,"cards":["",""],"inHand":false,"label":""},"SB":{"stack":15,"cards":["",""],"inHand":false,"label":""},"BB":{"stack":50,"cards":["9d","Ad"],"inHand":true,"label":""}},"board":["","","","",""],"notes":"","sizes":{"flop":[25,33,50,75,100],"turn":[25,33,50,75,100],"river":[25,33,50,75,100]}},{"id":"s9fer8fi","name":"Bubble Spot: 77 in LP","size":9,"format":"online","ante":0.125,"hero":"BTN","seats":{"UTG":{"stack":15,"cards":["",""],"inHand":false,"label":""},"UTG+1":{"stack":20,"cards":["",""],"inHand":false,"label":""},"UTG+2":{"stack":20,"cards":["",""],"inHand":false,"label":""},"LJ":{"stack":25,"cards":["",""],"inHand":false,"label":""},"HJ":{"stack":25,"cards":["",""],"inHand":true,"label":""},"CO":{"stack":25,"cards":["",""],"inHand":false,"label":""},"BTN":{"stack":25,"cards":["7d","7h"],"inHand":true,"label":""},"SB":{"stack":25,"cards":["",""],"inHand":false,"label":""},"BB":{"stack":25,"cards":["Ks","Qh"],"inHand":true,"label":""}},"board":["Qd","8d","7s","5c","2s"],"notes":"","sizes":{"flop":[25,33,50,75,100],"turn":[25,33,50,75,100],"river":[25,33,50,75,100]}}]}</script>
+<script data-own>
+{
+const SUITS='shdc',RANKS='AKQJT98765432',SYM={s:'♠',h:'♥',d:'♦',c:'♣'};
+const POS={6:['UTG','HJ','CO','BTN','SB','BB'],8:['UTG','UTG+1','LJ','HJ','CO','BTN','SB','BB'],9:['UTG','UTG+1','UTG+2','LJ','HJ','CO','BTN','SB','BB']};
+const STREET=['Preflop','Flop','Turn','River'];
+const EPS=1e-6;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r3=x=>Math.round(x*1000)/1000;
+const fmt2=x=>String(Math.round(x*100)/100);
+const fmt=fmt2,fmtA=x=>String(Math.round(x*1000)/1000);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const uid=()=>'s'+Math.random().toString(36).slice(2,9);
+const okCard=c=>typeof c==='string'&&/^[AKQJT2-9][shdc]$/.test(c);
+const cardTxt=c=>(c[0]==='T'?'10':c[0])+SYM[c[1]];
+
+// snapshot of the authored page, taken before anything renders
+const PRISTINE={head:[...document.head.children].filter(e=>e.hasAttribute('data-own')).map(e=>e.outerHTML),
+ body:[...document.body.children].filter(e=>e.hasAttribute('data-own')).map(e=>e.id==='data'?null:e.outerHTML)};
+
+let DB;
+try{DB=JSON.parse($('#data').textContent)}catch(e){DB={savedAt:0,scenarios:[]}}
+const FILE=location.protocol==='file:';let LSNEWER=null;
+// fileStamp = the savedAt stamp inside the file on disk; used to confirm a picked file is the one open in this tab
+let fileStamp=DB.savedAt||0;
+const FILE_PATH=FILE?decodeURIComponent(location.pathname).replace(/^\/([A-Za-z]:)/,'$1'):'';
+const FILE_NAME=FILE_PATH.split(/[\\/]/).pop()||'index.html';
+const START_IN=/[\\/]Desktop[\\/]/i.test(FILE_PATH)?'desktop':/[\\/]Downloads[\\/]/i.test(FILE_PATH)?'downloads':/[\\/]Documents[\\/]/i.test(FILE_PATH)?'documents':null;
+// On a desktop copy the file itself is the record; a newer browser copy is only offered, never loaded silently.
+try{const ls=JSON.parse(localStorage.getItem('mtt-trainer')||'null');if(ls&&Array.isArray(ls.scenarios)&&ls.savedAt>(DB.savedAt||0)){if(FILE)LSNEWER=ls;else DB=ls}}catch(e){}
+
+let ART=null;
+if(window.claude&&claude.use)claude.use('artifact').then(a=>{ART=a}).catch(()=>{});
+
+const drafts={};let curId=DB.scenarios[0]?.id||null,delArm=null,saveMsg='',unsynced=false,FH=null;
+let G=null,H=[],showNotes=false,PK=null;
+try{const o=JSON.parse(sessionStorage.getItem('mtt-open')||'null');if(o){sessionStorage.removeItem('mtt-open');if(o.id&&DB.scenarios.some(s=>s.id===o.id))curId=o.id;saveMsg='Saved.';if(o.view==='edit'&&location.hash!=='#scenarios')location.hash='scenarios'}}catch(e){}
+
+const allList=()=>[...DB.scenarios.map(s=>drafts[s.id]||s),...Object.values(drafts).filter(d=>!DB.scenarios.some(s=>s.id===d.id))];
+const getCur=()=>drafts[curId]||DB.scenarios.find(s=>s.id===curId)||null;
+const edit=()=>{if(!drafts[curId]){const s=DB.scenarios.find(s=>s.id===curId);if(s)drafts[curId]=clone(s)}return drafts[curId]};
+const STR3=['flop','turn','river'],DEF_SIZES=[25,33,50,75,100];
+const parseSizes=t=>[...new Set(String(t).split(/[^0-9.]+/).map(Number).filter(n=>n>0&&n<=1000).map(n=>Math.round(n*10)/10))].sort((a,b)=>a-b).slice(0,8);
+const sizesOf=(s,st)=>{const a=s.sizes&&Array.isArray(s.sizes[st])?s.sizes[st]:null;return a&&a.length?a:DEF_SIZES};
+const seatDefault=()=>({stack:25,cards:['',''],inHand:false,label:''});
+function blank(){const size=9,seats={};POS[size].forEach(p=>{seats[p]=seatDefault()});seats.BTN.inHand=seats.BB.inHand=true;return{id:uid(),name:'New scenario',size,format:'online',ante:0.125,hero:'BTN',seats,board:['','','','',''],notes:'',sizes:{flop:DEF_SIZES.slice(),turn:DEF_SIZES.slice(),river:DEF_SIZES.slice()}}}
+
+function buildDoc(){
+ const json=JSON.stringify(DB).replace(/</g,'\\u003c');
+ const body=PRISTINE.body.map(h=>h===null?'<script type="application/json" id="data" data-own>'+json+'<\/script>':h).join('\n');
+ return '<!DOCTYPE html>\n<html lang="en">\n<head>\n'+PRISTINE.head.join('\n')+'\n</head>\n<body>\n'+body+'\n</body>\n</html>';
+}
+function idb(mode,fn){return new Promise((res,rej)=>{const r=indexedDB.open('mtt-trainer',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');
+ r.onsuccess=()=>{try{const tx=r.result.transaction('kv',mode),q=fn(tx.objectStore('kv'));tx.oncomplete=()=>res(q&&q.result);tx.onerror=tx.onabort=()=>rej(tx.error)}catch(e){rej(e)}};r.onerror=()=>rej(r.error)})}
+async function readStamp(h){try{const t=await (await h.getFile()).text();const m=t.match(/<script type="application\/json" id="data" data-own(?:="")?>\{"savedAt":(\d+)/);return m?+m[1]:null}catch(_){return null}}
+let ASK=null;
+function ask(title,body,btns){return new Promise(res=>{ASK=res;$('#mbody').innerHTML=`<h2>${esc(title)}</h2><p style="margin:0 0 14px">${body}</p><div class="btns">${btns.map(([v,l,c])=>`<button class="btn ${c||''}" data-a="askres" data-v="${v}">${esc(l)}</button>`).join('')}</div>`;$('#modal').hidden=false})}
+const NOT_SAVED='Not saved to the file yet. Click Save and choose '+FILE_PATH+', then confirm Replace.';
+async function saveToFile(html){
+ if(!window.showSaveFilePicker){
+  const url=URL.createObjectURL(new Blob([html],{type:'text/html'})),a=document.createElement('a');
+  a.href=url;a.download=FILE_NAME;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+  return{ok:true,msg:'This browser can’t write to files, so an updated '+FILE_NAME+' was downloaded. Replace '+FILE_PATH+' with it.'};
+ }
+ try{
+  let h=FH,same=true;
+  if(!h)try{h=await idb('readonly',st=>st.get('file'))}catch(_){h=null}
+  if(h){let perm=await h.queryPermission({mode:'readwrite'});if(perm!=='granted')perm=await h.requestPermission({mode:'readwrite'});
+   if(perm!=='granted'||(await readStamp(h))!==fileStamp)h=null}
+  while(!h){
+   const opt={suggestedName:FILE_NAME,types:[{description:'MTT Hand Trainer page',accept:{'text/html':['.html','.htm']}}]};if(START_IN)opt.startIn=START_IN;
+   const pick=await showSaveFilePicker(opt),st=await readStamp(pick);
+   if(st===fileStamp){h=pick;break}
+   const c=await ask('That isn’t the file open in this tab',`You chose <b>${esc(pick.name)}</b>${st===null?', a new or empty file,':''} in another place. This tab is <b>${esc(FILE_PATH)}</b>. Choose that file and confirm Replace so your scenarios stay in this page.`,[['again','Choose again','primary'],['anyway','Save to my choice anyway'],['cancel','Cancel']]);
+   if(c==='anyway'){h=pick;same=false;break}
+   if(c!=='again')return{ok:false,msg:NOT_SAVED};
+  }
+  const w=await h.createWritable();await w.write(html);await w.close();
+  fileStamp=DB.savedAt;FH=h;try{await idb('readwrite',st=>st.put(h,'file'))}catch(_){}
+  return{ok:true,msg:same?`Saved into ${FILE_PATH}. Reload to confirm: your scenarios load from the file.`:`Saved into ${h.name}, a different file from the one open here. Open that file to see your scenarios.`};
+ }catch(e){
+  if(e&&e.name==='AbortError')return{ok:false,msg:NOT_SAVED};
+  return{ok:false,msg:`Chrome would not write the file (${e&&e.message||e}). Your changes are kept in this tab; use Export to keep a copy.`};
+ }
+}
+async function persist(){
+ DB.savedAt=Date.now();
+ let local=false;try{localStorage.setItem('mtt-trainer',JSON.stringify(DB));local=true}catch(e){}
+ if(ART){
+  try{sessionStorage.setItem('mtt-open',JSON.stringify({id:curId,view:'edit'}))}catch(e){}
+  try{await ART.publish(buildDoc());return 'Saved.'}catch(e){try{sessionStorage.removeItem('mtt-open')}catch(_){}
+   if(e&&e.code==='conflict')return 'Someone else saved at the same moment; the page reloaded to their version.';}
+ }
+ if(FILE){const r=await saveToFile(buildDoc());unsynced=!r.ok;if(r.ok)LSNEWER=null;return r.msg}
+ return local?'Saved in this browser only. Use Save JSON file to keep a copy you control, or download index.html and open it in Chrome or Edge to save scenarios into the file.':'Could not save here. Use Export to keep a copy.';
+}
+
+/* ---------------- JSON scenario files ---------------- */
+function cleanScenario(x){
+ if(!x||!POS[x.size]||!x.seats)return null;
+ const s=clone(x);s.name=String(s.name||'Imported');s.board=Array.isArray(s.board)?s.board.slice(0,5).map(c=>okCard(c)?c:''):[];while(s.board.length<5)s.board.push('');
+ const seats={};POS[s.size].forEach(p=>{const st=s.seats[p]||seatDefault();seats[p]={stack:Math.max(0,+st.stack||0),cards:[0,1].map(i=>okCard(st.cards?.[i])?st.cards[i]:''),inHand:!!st.inHand,label:String(st.label||'')}});s.seats=seats;
+ if(!POS[s.size].includes(s.hero))s.hero='BTN';s.format=s.format==='live'?'live':'online';s.ante=Math.max(0,+s.ante||0);s.notes=String(s.notes||'');
+ s.sizes=Object.fromEntries(STR3.map(st=>[st,parseSizes((x.sizes&&Array.isArray(x.sizes[st])?x.sizes[st]:[]).join(','))]));delete s.sample;
+ return s;
+}
+function loadJSONText(text){
+ let arr;try{arr=JSON.parse(text);if(!Array.isArray(arr))arr=arr&&arr.scenarios}catch(_){arr=null}
+ if(!Array.isArray(arr))return{ok:false,msg:'That file isn’t a trainer scenarios file.'};
+ const list=arr.map(cleanScenario).filter(Boolean);if(!list.length)return{ok:false,msg:'No scenarios were found in that file.'};
+ const mode=document.querySelector('input[name=jmode]:checked')?.value||'add';
+ if(mode==='replace'){DB.scenarios=[];for(const k in drafts)delete drafts[k];G=null;const seen=new Set();list.forEach(s=>{if(!s.id||seen.has(s.id))s.id=uid();seen.add(s.id);drafts[s.id]=s})}
+ else list.forEach(s=>{s.id=uid();drafts[s.id]=s});
+ unsynced=true;curId=list[list.length-1].id;if(!G)start(list[0]);
+ return{ok:true,msg:`Loaded ${list.length} scenario${list.length===1?'':'s'}${mode==='replace'?', replacing the ones that were here':''}. Click Save to keep ${list.length===1?'it':'them'}${FILE?' in this file':''}.`};
+}
+const plural=n=>n+' scenario'+(n===1?'':'s');
+async function saveJSON(){
+ const text=JSON.stringify({app:'mtt-hand-trainer',version:1,exportedAt:new Date().toISOString(),scenarios:allList()},null,1);
+ const name='mtt-scenarios.json';
+ if(ART||!(window.showSaveFilePicker||'download' in HTMLAnchorElement.prototype)){
+  // the claude.ai viewer blocks downloads, so offer the text to copy into a .json file
+  $('#mbody').innerHTML=`<h2>Save scenarios as JSON</h2><p class="hint" style="margin-bottom:8px">Downloads are blocked on this page. Copy this text and save it as <b>${name}</b>.</p><textarea readonly id="xp">${esc(text)}</textarea><div class="btns" style="margin-top:12px"><button class="btn primary" data-a="copy">Copy</button><button class="btn" data-a="close">Close</button></div>`;
+  $('#modal').hidden=false;return 'modal';
+ }
+ if(window.showSaveFilePicker){
+  try{const h=await showSaveFilePicker({suggestedName:name,types:[{description:'Trainer scenarios',accept:{'application/json':['.json']}}]});
+   const w=await h.createWritable();await w.write(text);await w.close();return `Saved ${plural(allList().length)} to ${h.name}.`}
+  catch(e){if(e&&e.name==='AbortError')return 'JSON file not saved.'}
+ }
+ const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');
+ a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+ return `Downloaded ${name} with ${plural(allList().length)}.`;
+}
+
+/* ---------------- cards ---------------- */
+const cardHTML=c=>`<span class="card s-${c[1]}"><i>${c[0]==='T'?'10':c[0]}</i><em>${SYM[c[1]]}</em></span>`;
+const slot=(k,c)=>`<button class="slot ${c?'':'empty'}" data-a="pick" data-k="${k}" aria-label="${c?'Change '+cardTxt(c):'Choose card'}">${c?cardHTML(c):'+'}</button>`;
+function slotGet(k){const [t,a,b]=k.split(':');if(t==='live')return G.board[+a];const s=getCur();return t==='seat'?s.seats[a].cards[+b]:s.board[+a]}
+function slotSet(k,v){const [t,a,b]=k.split(':');if(t==='live'){G.board[+a]=v;return}const s=edit();if(t==='seat')s.seats[a].cards[+b]=v;else s.board[+a]=v}
+// cards already taken anywhere except the slots being edited in the picker
+function usedExcept(keys){
+ const skip=new Set(keys),u=new Set();
+ if(keys[0].startsWith('live')){G.players.forEach(p=>p.cards.forEach(c=>c&&u.add(c)));G.board.forEach((c,i)=>{if(c&&!skip.has('live:'+i))u.add(c)});return u}
+ const s=getCur();
+ Object.entries(s.seats).forEach(([p,st])=>st.cards.forEach((c,i)=>{if(c&&!skip.has(`seat:${p}:${i}`))u.add(c)}));
+ s.board.forEach((c,i)=>{if(c&&!skip.has(`board:${i}`))u.add(c)});return u;
+}
+const BOARD_LBL=['Flop','Flop','Flop','Turn','River'];
+// PK = {keys, vals, labels, active, live, title}
+function openPick(keys,title,o={}){
+ const vals=keys.map(slotGet).map(c=>c||'');
+ let active=o.start!=null&&vals[o.start]?o.start:vals.findIndex(v=>!v);if(active<0)active=o.start||0;
+ PK={keys,vals,labels:o.labels||keys.map(()=>''),active,live:!!o.live,title};renderPick();$('#modal').hidden=false;
+}
+function renderPick(){
+ const P=PK,u=usedExcept(P.keys),inPick=new Set(P.vals.filter(Boolean)),allFilled=P.vals.every(Boolean);
+ const top=P.vals.map((c,i)=>`<div class="pslotwrap">${P.labels[i]?`<span>${P.labels[i]}</span>`:''}<button class="slot ${c?'':'empty'} ${i===P.active?'act':''}" data-a="pslot" data-i="${i}" aria-label="${P.labels[i]||'Card '+(i+1)}${c?': '+cardTxt(c):''}">${c?cardHTML(c):'+'}</button></div>`).join('');
+ $('#mbody').innerHTML=`<h2>${esc(P.title)}</h2><div class="ptop">${top}</div>
+ <div class="pgrid">${[...SUITS].map(s=>[...RANKS].map(r=>{const c=r+s,off=u.has(c)||(inPick.has(c)&&P.vals[P.active]!==c);return`<button class="card s-${s} ${P.vals[P.active]===c?'cur':''}" data-a="card" data-c="${c}" ${off?'disabled':''} aria-label="${cardTxt(c)}"><i>${r==='T'?'10':r}</i><em>${SYM[s]}</em></button>`}).join('')).join('')}</div>
+ <div class="btns" style="margin-top:14px"><button class="btn primary" data-a="pdone" ${P.live&&!allFilled?'disabled':''}>Done</button>${P.live?'':'<button class="btn" data-a="clearcard">Clear all</button>'}<button class="btn" data-a="close">Cancel</button></div>`;
+ $('#mbody .card:not(:disabled)')?.focus({preventScroll:true});
+}
+function pickCommit(){const P=PK;P.keys.forEach((k,i)=>slotSet(k,P.vals[i]));const live=P.live;PK=null;$('#modal').hidden=true;if(live)dealNext();render()}
+const closeModal=()=>{$('#modal').hidden=true;PK=null;if(ASK){const r=ASK;ASK=null;r('cancel')}};
+
+/* ---------------- engine ---------------- */
+const log=t=>G.log.push({s:G.street,t});
+const live=()=>G.players.filter(p=>!p.folded);
+const needs=p=>!p.folded&&!p.allIn&&(!p.acted||p.committed<G.currentBet-EPS);
+function start(s){
+ const order=POS[s.size];
+ const P=order.map(pos=>{const st=s.seats[pos]||seatDefault(),stack=Math.max(0,+st.stack||0),hero=pos===s.hero;
+  return{pos,stack,empty:stack<=0,cards:(st.cards||[]).filter(okCard).length===2?st.cards.slice():[],inHand:hero||!!st.inHand,label:st.label||'',hero,committed:0,total:0,folded:stack<=0,allIn:false,acted:false}});
+ G={id:s.id,name:s.name,sizes:STR3.map(st=>sizesOf(s,st)),notes:s.notes||'',hero:s.hero,format:s.format,ante:Math.max(0,+s.ante||0),players:P,pot:0,street:0,board:(s.board||[]).map(c=>okCard(c)?c:''),currentBet:1,minRaise:1,toAct:-1,phase:'betting',log:[],revealed:{},pots:null};
+ const pay=(p,amt,dead)=>{if(p.folded)return;const a=r3(Math.min(amt,p.stack));p.stack=r3(p.stack-a);p.total=r3(p.total+a);if(dead)G.pot=r3(G.pot+a);else p.committed=r3(p.committed+a);if(p.stack<=EPS){p.stack=0;p.allIn=true}};
+ const n=P.length;
+ if(G.format==='online'&&G.ante>0){P.forEach(p=>pay(p,G.ante,true));log(`Every player antes ${fmt(G.ante)}`)}
+ pay(P[n-2],0.5,false);pay(P[n-1],1,false);log('SB posts 0.5, BB posts 1');
+ if(G.format==='live'&&G.ante>0){pay(P[n-1],G.ante,true);log(`BB posts ${fmt(G.ante)} BB ante`)}
+ H=[];showNotes=false;nextActor(n-1);
+}
+function nextActor(from){
+ const P=G.players,n=P.length;
+ for(let k=1;k<=n;k++){
+  if(live().length<=1)return endStreet();
+  const i=(from+k)%n,p=P[i];
+  if(!needs(p))continue;
+  if(!p.inHand){p.folded=true;p.acted=true;p.last={s:G.street,k:'fold',t:'Fold'};log(`${p.pos} folds`);continue}
+  G.toAct=i;G.phase='betting';return;
+ }
+ endStreet();
+}
+function endStreet(){
+ const P=G.players,sorted=[...P].sort((a,b)=>b.committed-a.committed),top=sorted[0],second=sorted[1]?sorted[1].committed:0;
+ if(top.committed>second+EPS){const d=r3(top.committed-second);top.committed=r3(top.committed-d);top.total=r3(top.total-d);top.stack=r3(top.stack+d);top.allIn=false;log(`${fmt(d)} uncalled returned to ${top.pos}`)}
+ P.forEach(p=>{G.pot=r3(G.pot+p.committed);p.committed=0});
+ G.toAct=-1;
+ const L=live();
+ if(L.length===1){const w=L[0];w.stack=r3(w.stack+G.pot);log(`${w.pos} wins ${fmt(G.pot)}`);G.won={pos:w.pos,amt:G.pot};G.pot=0;G.phase='over';return}
+ if(G.street===3)return showdown();
+ G.phase='street';
+}
+function showdown(){G.phase='showdown';log('Showdown')}
+function dealNext(){
+ const idx=G.street===0?[0,1,2]:[G.street+2],miss=idx.find(i=>!G.board[i]);
+ if(miss!==undefined)return openPick(idx.map(i=>'live:'+i),`Choose the ${STREET[G.street+1].toLowerCase()}`,{live:true,labels:idx.map(i=>BOARD_LBL[i])});
+ snap();G.street++;log(`${STREET[G.street]}: ${idx.map(i=>cardTxt(G.board[i])).join(' ')}`);
+ G.players.forEach(p=>{p.acted=false;p.committed=0});G.currentBet=0;G.minRaise=1;
+ if(G.players.filter(p=>!p.folded&&!p.allIn).length<=1){G.toAct=-1;if(G.street===3)showdown();else G.phase='street';return}
+ nextActor(G.players.length-3);
+}
+function opts(){
+ const p=G.players[G.toAct],toCall=r3(Math.max(0,G.currentBet-p.committed)),maxTo=r3(p.committed+p.stack);
+ const others=G.players.some(q=>q!==p&&!q.folded&&!q.allIn);
+ const canRaise=p.stack>toCall+EPS&&!p.acted&&others;
+ const minTo=r3(Math.min(G.currentBet===0?1:G.currentBet+G.minRaise,maxTo));
+ const potNow=r3(G.pot+G.players.reduce((a,q)=>a+q.committed,0));
+ return{p,toCall,maxTo,minTo,canRaise,potNow};
+}
+function act(kind,to){
+ snap();const p=G.players[G.toAct],toCall=Math.max(0,G.currentBet-p.committed),tag=(k,t)=>{p.last={s:G.street,k,t:p.allIn?'All-in '+fmt2(p.committed):t}};
+ const put=a=>{a=r3(Math.min(a,p.stack));p.stack=r3(p.stack-a);p.committed=r3(p.committed+a);p.total=r3(p.total+a);if(p.stack<=EPS){p.stack=0;p.allIn=true}return a};
+ if(kind==='fold'){p.folded=true;log(`${p.pos} folds`);tag('fold','Fold')}
+ else if(kind==='check'){log(`${p.pos} checks`);tag('pass','Check')}
+ else if(kind==='call'){const a=put(toCall);log(`${p.pos} calls ${fmt(a)}${p.allIn?' (all-in)':''}`);tag(p.allIn?'aggr':'pass','Call '+fmt2(a))}
+ else{const prev=G.currentBet;put(to-p.committed);const inc=p.committed-prev;
+  if(inc>=G.minRaise-EPS){G.minRaise=r3(inc);G.players.forEach(q=>{if(q!==p)q.acted=false})}
+  G.currentBet=Math.max(G.currentBet,p.committed);
+  log(`${p.pos} ${prev===0?'bets':'raises to'} ${fmt(p.committed)}${p.allIn?' (all-in)':''}`);tag('aggr',(prev===0?'Bet ':'Raise ')+fmt2(p.committed))}
+ p.acted=true;nextActor(G.toAct);
+}
+const snap=()=>H.push(JSON.stringify(G));
+
+/* ---------------- table view ---------------- */
+function seatXY(i,n,heroIdx,k){const a=(90+((i-heroIdx+n)%n)*360/n)*Math.PI/180;return[50+50*k*Math.cos(a),50+50*k*Math.sin(a)]}
+function renderPlay(){
+ const list=allList(),el=$('#play');
+ const sel=`<label class="sr" for="spot" style="font-weight:600">Spot</label><select id="spot">${list.map(s=>`<option value="${esc(s.id)}" ${G&&G.id===s.id?'selected':''}>${esc(s.name||'Untitled')}${drafts[s.id]?' (unsaved)':''}</option>`).join('')}</select><button class="btn" data-a="restart" ${G?'':'disabled'}>Deal again</button>`;
+ if(!G){el.innerHTML=`<div class="topbar">${sel}</div><div class="panel"><p>Pick a spot above, or build one under Scenarios.</p></div>`;return}
+ const P=G.players,n=P.length,hi=P.findIndex(p=>p.hero),btn=P.findIndex(p=>p.pos==='BTN');
+ let seats='',bets='';
+ P.forEach((p,i)=>{
+  const [x,y]=seatXY(i,n,hi,1),[bx,by]=seatXY(i,n,hi,.6);
+  if(p.empty){seats+=`<div class="seat empty" style="left:${x}%;top:${y}%"><div class="plate"><span>Empty seat</span></div></div>`;return}
+  let cards='';
+  if(p.hero)cards=p.cards.length?p.cards.map(cardHTML).join(''):'<span class="card back"></span><span class="card back"></span>';
+  else if(p.cards.length){cards=G.revealed[p.pos]?`<button class="card s-${p.cards[0][1]}" data-a="rev" data-p="${p.pos}" aria-label="Hide ${p.pos} cards" style="display:inline-flex"><i>${p.cards[0][0]==='T'?'10':p.cards[0][0]}</i><em>${SYM[p.cards[0][1]]}</em></button><button class="card s-${p.cards[1][1]}" data-a="rev" data-p="${p.pos}" aria-label="Hide ${p.pos} cards"><i>${p.cards[1][0]==='T'?'10':p.cards[1][0]}</i><em>${SYM[p.cards[1][1]]}</em></button>`
+   :`<button class="card back" data-a="rev" data-p="${p.pos}" aria-label="Reveal ${p.pos} cards"></button><button class="card back" data-a="rev" data-p="${p.pos}" aria-label="Reveal ${p.pos} cards"></button>`}
+  else if(!p.folded)cards='<span class="card back"></span><span class="card back"></span>';
+  const L=p.last,flag=p.folded?'<span class="flag fold">Fold</span>':p.allIn?`<span class="flag aggr">${L&&/^All-in/.test(L.t)?L.t:'All-in'}</span>`:L&&L.s===G.street?`<span class="flag ${L.k}">${L.t}</span>`:'';
+  seats+=`<div class="seat ${p.hero?'hero':''} ${p.folded?'folded':''} ${p.inHand?'':'out'} ${i===G.toAct?'toact':''}" style="left:${x}%;top:${y}%"><div class="cards">${cards}</div><div class="plate"><b>${p.pos}${p.hero?' · Hero':''}</b><div class="stk n">${fmt2(p.stack)}</div><small>${esc(p.label)||'&nbsp;'}</small>${flag}</div></div>`;
+  if(p.committed>EPS)bets+=`<div class="bet" style="left:${bx}%;top:${by}%"><span class="chip"></span><span class="n">${fmt(p.committed)}</span></div>`;
+ });
+ const [dx,dy]=seatXY(btn+.32,n,hi,.74);
+ const shown=G.street===0?0:G.street+2;
+ const board=[0,1,2,3,4].map(i=>i<shown?cardHTML(G.board[i]):'<span class="card blank"></span>').join('');
+ const bets$=P.reduce((a,p)=>a+p.committed,0);
+ const center=`<div class="center"><div class="board">${board}</div><div class="potline">Pot <span class="n">${fmt(G.pot)}</span> bb</div><div class="potsub">${bets$>EPS?`Total with bets ${fmt(G.pot+bets$)} bb · `:''}${STREET[G.street]}</div></div>`;
+ el.innerHTML=`<div class="topbar">${sel}</div>
+ <div class="playarea"><div class="tablecol"><div class="tablewrap"><div class="felt"></div>${center}${bets}<div class="dealer" style="left:${dx}%;top:${dy}%">D</div>${seats}</div></div>
+ <div class="playgrid"><div class="panel actbar">${actionPanel()}
+  <div class="tools"><button class="btn sm" data-a="undo" ${H.length?'':'disabled'}>Undo</button>${P.some(p=>!p.hero&&p.cards.length)?`<button class="btn sm" data-a="revall">${P.some(p=>!p.hero&&p.cards.length&&!G.revealed[p.pos])?'Reveal villain cards':'Hide villain cards'}</button>`:''}<button class="btn sm" data-a="notes">${showNotes?'Hide coach notes':'Coach notes'}</button><button class="btn sm" data-a="editthis">Edit scenario</button></div>
+  ${showNotes?`<div class="notes">${esc(G.notes)||'No notes for this spot.'}</div>`:''}
+ </div></div></div>`;
+}
+function logHTML(){let out='',s=-1;G.log.forEach(e=>{if(e.s!==s){if(s>=0)out+='</ol>';s=e.s;out+=`<h4>${STREET[s]}</h4><ol>`}out+=`<li>${esc(e.t)}</li>`});return out+(s>=0?'</ol>':'')}
+function actionPanel(){
+ if(G.phase==='over')return`<p class="who">${G.won?`${G.won.pos} wins ${fmt(G.won.amt)} bb`:'Hand complete'}</p><p class="meta">Hero finishes with ${fmt(G.players.find(p=>p.hero).stack)} bb.</p><div class="btns"><button class="btn primary" data-a="restart">Deal again</button></div>`;
+ if(G.phase==='showdown'){
+  return`<p class="who">Showdown</p><p class="meta">${live().length} players reach showdown with ${fmt(G.pot)} bb in the pot.</p><div class="btns"><button class="btn primary" data-a="restart">Deal again</button></div>`;
+ }
+ if(G.phase==='street'){const nx=STREET[G.street+1];const runout=G.players.filter(p=>!p.folded&&!p.allIn).length<=1;
+  return`<p class="who">${STREET[G.street]} action complete</p><p class="meta">${runout?'Players are all-in; deal out the board.':`${live().length} players see the ${nx.toLowerCase()}.`}</p><div class="btns"><button class="btn primary" data-a="deal">Deal ${nx.toLowerCase()}</button></div>`}
+ const o=opts(),p=o.p;
+ const opp=live().filter(q=>q!==p).map(q=>q.stack+q.committed),eff=Math.min(p.stack+p.committed,Math.max(0,...opp));
+ const spr=G.street>0&&o.potNow>0?` · SPR ${fmt(Math.round(Math.max(0,eff-p.committed)/o.potNow*10)/10)}`:'';
+ let sizes=[];
+ if(o.canRaise){
+  if(G.street===0){const base=G.currentBet<=1+EPS?1:G.currentBet;[2,2.5,3].forEach(m=>sizes.push([base===1?`${m}bb`:`${m}x`,r3(base*m)]))}
+  else{(G.sizes?G.sizes[G.street-1]:DEF_SIZES).map(n=>[n/100,n===100?'Pot':n+'%']).forEach(([f,l])=>sizes.push([l,r3(G.currentBet===0?o.potNow*f:G.currentBet+(o.potNow+o.toCall)*f)]))}
+  const seen=new Set();sizes=sizes.map(([l,v])=>[l,Math.round(Math.min(Math.max(v,o.minTo),o.maxTo)*100)/100]).filter(([l,v])=>v<o.maxTo-EPS&&!seen.has(v)&&seen.add(v));
+ }
+ const verb=G.currentBet===0?'Bet':'Raise to';
+ return`<p class="who">Action on ${p.pos}</p>
+ <p class="meta">${fmt(p.stack)} bb behind${o.toCall>0?` · ${fmt(Math.min(o.toCall,p.stack))} to call`:''} · eff. ${fmt(eff)} bb${spr}</p>
+ <div class="btns">${o.toCall>0?'<button class="btn" data-a="fold">Fold</button>':''}${o.toCall>0?`<button class="btn primary" data-a="call">Call ${fmt(Math.min(o.toCall,p.stack))}${p.stack<=o.toCall+EPS?' (all-in)':''}</button>`:'<button class="btn primary" data-a="check">Check</button>'}${o.canRaise?`<button class="btn raise" data-a="raise" data-v="${o.maxTo}">All-in ${fmt(o.maxTo)}</button>`:''}</div>
+ ${o.canRaise?`<div class="sizes">${sizes.map(([l,v])=>`<button class="btn raise" data-a="raise" data-v="${v}" aria-label="${verb} ${fmt(v)}">${l}</button>`).join('')}</div>`:''}`;
+}
+
+/* ---------------- editor view ---------------- */
+function renderList(){
+ const list=allList();
+ $('#slist').innerHTML=list.length?list.map(s=>`<button class="si ${s.id===curId?'on':''}" data-a="sel" data-id="${esc(s.id)}"><b>${esc(s.name||'Untitled')}</b><small>${s.size}-max · Hero ${esc(s.hero)} · ${s.format==='live'?'BB ante':'Antes'}${drafts[s.id]?' · <em>unsaved</em>':''}</small></button>`).join(''):'<p class="muted">No scenarios yet.</p>';
+ $('#samplenote').innerHTML=(list.some(s=>s.sample)?'Two sample spots are included; edit or delete them.':'')+(LSNEWER?`<span style="display:block;margin-top:8px;color:var(--ink)">This browser holds ${LSNEWER.scenarios.length} scenario${LSNEWER.scenarios.length===1?'':'s'} saved ${esc(new Date(LSNEWER.savedAt).toLocaleString())} that aren’t in this file.</span><button class="btn sm" data-a="loadls" style="margin-top:6px">Load them</button>`:'');
+}
+function anteHint(s){const n=POS[s.size].filter(p=>(+s.seats[p]?.stack||0)>0).length,tot=s.format==='online'?s.ante*n:s.ante;return`Blinds 0.5 / 1. ${s.format==='online'?`${n} players × ${fmtA(s.ante)} = ${fmtA(tot)} bb in antes.`:`BB posts a ${fmtA(s.ante)} bb ante as dead money.`} Starting pot ${fmtA(1.5+tot)} bb.`}
+function renderEdit(){
+ renderList();
+ const s=getCur(),f=$('#form');
+ if(!s){f.innerHTML='<p>Create a scenario to get started.</p>';return}
+ const order=POS[s.size],dirty=Object.keys(drafts).length;
+ f.innerHTML=`<div class="row2"><label class="fld grow">Scenario name<input type="text" data-f="name" value="${esc(s.name)}"></label>
+ <label class="fld">Table<select data-f="size">${[6,8,9].map(k=>`<option value="${k}" ${k==s.size?'selected':''}>${k}-max</option>`).join('')}</select></label>
+ <label class="fld">Hero (client)<select data-f="hero">${order.map(p=>`<option ${p===s.hero?'selected':''}>${p}</option>`).join('')}</select></label></div>
+ <fieldset><legend>Antes</legend><div class="row2">
+ <label class="radio"><input type="radio" name="fmt" data-f="format" value="online" ${s.format==='online'?'checked':''}>Online: every player antes</label>
+ <label class="radio"><input type="radio" name="fmt" data-f="format" value="live" ${s.format==='live'?'checked':''}>Live: BB ante</label>
+ <label class="fld">Ante (bb)<input type="number" step="0.005" min="0" data-f="ante" value="${s.ante}" class="num" style="width:110px"></label></div>
+ <p class="hint" id="antehint">${anteHint(s)}</p></fieldset>
+ <h3>Seats</h3>
+ <p class="hint" style="margin:0 0 8px">Enter 0 for a player that has already busted. Their seat shows as empty at the table. Keep SB and BB above 0 so both blinds are posted.</p>
+ <table class="seats stack"><thead><tr><th>Seat</th><th>In hand</th><th>Stack (bb)</th><th>Hole cards</th><th>Note</th></tr></thead><tbody>
+ ${order.map(p=>{const st=s.seats[p],h=p===s.hero;return`<tr class="${h?'hero':''}"><td><b>${p}</b>${h?' <span class="tag">Hero</span>':''}</td><td><input type="checkbox" data-f="inHand" data-p="${p}" ${st.inHand||h?'checked':''} ${h?'disabled':''} aria-label="${p} in hand"></td><td><input type="number" min="0" step="0.5" data-f="stack" data-p="${p}" value="${st.stack}" class="num" aria-label="${p} stack"></td><td>${slot(`seat:${p}:0`,st.cards[0])}${slot(`seat:${p}:1`,st.cards[1])}</td><td><input type="text" data-f="label" data-p="${p}" value="${esc(st.label)}" placeholder="${h?'':'e.g. tight reg'}" aria-label="${p} note"></td></tr>`}).join('')}
+ </tbody></table>
+ <div class="custom"><label for="allst">Set every stack to</label><input id="allst" type="number" min="0" step="1" value="25" class="num"><button class="btn sm" data-a="allstacks">Apply</button></div>
+ <p class="hint">Seats not in hand fold when the action reaches them. You drive every in-hand villain's action live. Villain cards stay face down until you click them at the table.</p>
+ <h3>Board</h3>
+ <div class="boarded"><div>Flop<span>${[0,1,2].map(i=>slot('board:'+i,s.board[i])).join('')}</span></div><div>Turn<span>${slot('board:3',s.board[3])}</span></div><div>River<span>${slot('board:4',s.board[4])}</span></div></div>
+ <p class="hint">Leave a street blank to choose it live when you deal it.</p>
+ <h3>Postflop bet sizes</h3>
+ <p class="hint" style="margin:0 0 8px">Percent of the pot, separated by commas (e.g. 33, 75, 125). These become the bet and raise buttons on each street; 100 shows as Pot. Fold, call and all-in are always there.</p>
+ <div class="row2">${STR3.map(st=>`<label class="fld grow" style="flex-basis:160px">${st[0].toUpperCase()+st.slice(1)}<input type="text" inputmode="decimal" data-f="sizes" data-p="${st}" value="${sizesOf(s,st).join(', ')}"></label>`).join('')}</div>
+ <div class="btns" style="margin-top:8px"><button class="btn sm" data-a="sizesall">Use flop sizes on all streets</button></div>
+ <h3>Coach notes</h3>
+ <label class="fld">Hidden at the table until you open them<textarea data-f="notes" rows="4">${esc(s.notes)}</textarea></label>
+ <div class="btns" style="margin-top:16px"><button class="btn primary" data-a="save" ${dirty||unsynced?'':'disabled'}>${dirty>1?`Save all (${dirty})`:'Save'}</button><button class="btn" data-a="play">Play this spot</button><button class="btn" data-a="dup">Duplicate</button><button class="btn danger" data-a="del">${delArm===s.id?'Click again to delete':'Delete'}</button></div>
+ <p class="hint" id="savenote">${esc(saveMsg||(FILE?`Save writes your scenarios into ${FILE_PATH}. The first time, Chrome asks where to save: choose that same file and confirm Replace.`:''))}</p>`;
+}
+
+/* ---------------- routing & events ---------------- */
+function render(){
+ const ed=location.hash==='#scenarios';
+ $('#play').hidden=ed;$('#edit').hidden=!ed;document.querySelector('main').classList.toggle('play',!ed);
+ $('#tab-play').classList.toggle('on',!ed);$('#tab-edit').classList.toggle('on',ed);
+ $('#tab-play').setAttribute('aria-current',ed?'false':'page');$('#tab-edit').setAttribute('aria-current',ed?'page':'false');
+ ed?renderEdit():renderPlay();
+}
+window.addEventListener('hashchange',render);
+
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-a]');
+ if(!b){if(e.target.id==='modal')closeModal();return}
+ const a=b.dataset.a;if(a!=='del')delArm=null;
+ switch(a){
+  case 'fold':act('fold');break;
+  case 'check':act('check');break;
+  case 'call':act('call');break;
+  case 'raise':act('raise',+b.dataset.v);break;
+  case 'deal':dealNext();break;
+  case 'undo':if(H.length)G=JSON.parse(H.pop());break;
+  case 'restart':{const s=allList().find(x=>x.id===G?.id);if(s)start(s);break}
+  case 'rev':G.revealed[b.dataset.p]=!G.revealed[b.dataset.p];break;
+  case 'revall':{const any=G.players.some(p=>!p.hero&&p.cards.length&&!G.revealed[p.pos]);G.players.forEach(p=>{if(!p.hero&&p.cards.length)G.revealed[p.pos]=any});break}
+  case 'notes':showNotes=!showNotes;break;
+  case 'editthis':curId=G.id;location.hash='scenarios';return;
+  case 'sel':curId=b.dataset.id;saveMsg='';break;
+  case 'new':{const s=blank();drafts[s.id]=s;curId=s.id;saveMsg='';break}
+  case 'dup':{const s=clone(getCur());s.id=uid();s.name+=' (copy)';delete s.sample;drafts[s.id]=s;curId=s.id;break}
+  case 'del':{const s=getCur();if(delArm!==s.id){delArm=s.id;break}delArm=null;delete drafts[s.id];
+   const inDB=DB.scenarios.some(x=>x.id===s.id);DB.scenarios=DB.scenarios.filter(x=>x.id!==s.id);curId=allList()[0]?.id||null;if(G&&G.id===s.id)G=null;
+   if(inDB){renderEdit();saveMsg=await persist()}break}
+  case 'save':{Object.values(drafts).forEach(d=>{const i=DB.scenarios.findIndex(x=>x.id===d.id);if(i>=0)DB.scenarios[i]=d;else DB.scenarios.push(d)});
+   for(const k in drafts)delete drafts[k];saveMsg='Saving…';renderEdit();saveMsg=await persist();break}
+  case 'play':start(getCur());location.hash='table';return;
+  case 'loadls':{if(LSNEWER){DB=LSNEWER;LSNEWER=null;unsynced=true;curId=DB.scenarios[0]?.id||null;saveMsg='Saving…';renderEdit();saveMsg=await persist()}break}
+  case 'askres':{const r=ASK;ASK=null;$('#modal').hidden=true;if(r)r(b.dataset.v);return}
+  case 'sizesall':{const s=edit(),inp=$('#form [data-f=sizes][data-p=flop]'),f=parseSizes(inp?inp.value:'');const v=f.length?f:sizesOf(s,'flop');s.sizes={flop:v.slice(),turn:v.slice(),river:v.slice()};break}
+  case 'allstacks':{const v=Math.max(0,parseFloat($('#allst').value)||0),s=edit();Object.values(s.seats).forEach(st=>{st.stack=v});break}
+  case 'pick':{const [t,a,c]=b.dataset.k.split(':');
+   if(t==='seat')openPick([`seat:${a}:0`,`seat:${a}:1`],`${a} hole cards`,{start:+c});
+   else openPick([0,1,2,3,4].map(i=>'board:'+i),'Board',{start:+a,labels:BOARD_LBL});return}
+  case 'pslot':PK.active=+b.dataset.i;renderPick();return;
+  case 'pdone':pickCommit();return;
+  case 'card':{const P=PK;P.vals[P.active]=b.dataset.c;
+   const n=P.vals.length;let nx=-1;for(let k=1;k<=n;k++){const j=(P.active+k)%n;if(!P.vals[j]){nx=j;break}}
+   if(nx<0)return pickCommit();P.active=nx;renderPick();return}
+  case 'clearcard':PK.vals=PK.vals.map(()=>'');PK.active=0;renderPick();return;
+  case 'close':closeModal();return;
+  case 'jsonsave':{saveMsg=await saveJSON();if(saveMsg==='modal')return;break}
+  case 'copy':try{await navigator.clipboard.writeText($('#xp').value);b.textContent='Copied'}catch(_){$('#xp').select();b.textContent='Press Ctrl/Cmd+C'}return;
+  case 'jsonload':$('#mbody').innerHTML=`<h2>Load scenarios from a JSON file</h2>
+   <fieldset style="margin:0 0 12px"><legend>When loading</legend>
+    <label class="radio"><input type="radio" name="jmode" value="add" checked>Add them to the scenarios already here</label>
+    <label class="radio"><input type="radio" name="jmode" value="replace">Replace every scenario here with the file's</label></fieldset>
+   <div class="btns"><label class="btn primary" style="display:inline-flex;align-items:center" for="jsonfile">Choose JSON file</label><input type="file" id="jsonfile" accept=".json,application/json,text/plain" hidden><button class="btn" data-a="close">Cancel</button></div>
+   <details style="margin-top:14px"><summary class="hint" style="cursor:pointer">Or paste the file's text</summary><textarea id="ip" style="margin-top:8px"></textarea><div class="btns" style="margin-top:8px"><button class="btn" data-a="doimport">Load pasted text</button></div></details>
+   <p class="hint" id="iperr"></p>`;$('#modal').hidden=false;return;
+  case 'doimport':{const r=loadJSONText($('#ip').value);if(!r.ok){$('#iperr').textContent=r.msg;return}closeModal();saveMsg=r.msg;break}
+  default:return;
+ }
+ render();
+});
+document.addEventListener('change',e=>{
+ if(e.target.id==='jsonfile'){const f=e.target.files&&e.target.files[0];if(!f)return;f.text().then(t=>{const r=loadJSONText(t);if(!r.ok){$('#iperr').textContent=r.msg;return}closeModal();saveMsg=r.msg;location.hash='scenarios';render()});return}
+ if(e.target.id==='spot'){const s=allList().find(x=>x.id===e.target.value);if(s){start(s);curId=s.id}render();return}
+ const f=e.target.dataset.f;if(!f||!e.target.closest('#form'))return;
+ const s=edit(),v=e.target.value,p=e.target.dataset.p;
+ if(f==='size'){const n=+v,old=s.seats;s.size=n;s.seats={};POS[n].forEach(q=>{s.seats[q]=old[q]||seatDefault()});if(!POS[n].includes(s.hero))s.hero='BTN'}
+ else if(f==='hero'){const old=s.seats[s.hero],nw=s.seats[v];if(old&&old!==nw&&old.cards.some(Boolean)&&!nw.cards.some(Boolean)){nw.cards=old.cards;old.cards=['','']}s.hero=v;nw.inHand=true}
+ else if(f==='format'){s.format=v;s.ante=v==='live'?1:0.125}
+ else if(f==='inHand')s.seats[p].inHand=e.target.checked;
+ else if(f==='sizes'){s.sizes=s.sizes||{};s.sizes[p]=parseSizes(v);e.target.value=sizesOf(s,p).join(', ');return}
+ else return;
+ renderEdit();
+});
+document.addEventListener('input',e=>{
+ const f=e.target.dataset.f;if(!f||!e.target.closest('#form'))return;
+ const s=edit(),v=e.target.value,p=e.target.dataset.p;
+ if(f==='name'||f==='notes')s[f]=v;
+ else if(f==='sizes'){s.sizes=s.sizes||{};s.sizes[p]=parseSizes(v)}
+ else if(f==='label')s.seats[p].label=v;
+ else if(f==='stack'){s.seats[p].stack=Math.max(0,parseFloat(v)||0);$('#antehint').innerHTML=anteHint(s)}
+ else if(f==='ante'){s.ante=Math.max(0,parseFloat(v)||0);$('#antehint').innerHTML=anteHint(s)}
+ else return;
+ renderList();const sv=$('#form [data-a=save]');if(sv){const d=Object.keys(drafts).length;sv.disabled=false;sv.textContent=d>1?`Save all (${d})`:'Save'}
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!$('#modal').hidden)closeModal();
+ if((e.metaKey||e.ctrlKey)&&e.key==='z'&&location.hash!=='#scenarios'&&!e.target.closest('input,textarea')&&H.length){e.preventDefault();G=JSON.parse(H.pop());render()}
+});
+
+const first=getCur()||allList()[0];if(first)start(first);
+render();
+}
+</script>
+</body>
+</html>
